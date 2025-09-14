@@ -14,7 +14,18 @@ void init_proc() {
   // WEEK2: add ctx and kstack for interruption
   // WEEK3: add pgdir
   // WEEK5: semaphore
-  TODO();
+  //TODO();
+  for (int i = 0; i < PROC_NUM; i++) {
+    pcb[i].status = UNUSED;
+    pcb[i].pid = 0;
+    pcb[i].entry = 0;
+    // 可以在这里初始化其他成员（目前注释掉的部分）
+  }
+
+  // 初始化内核进程（pcb[0]）
+  pcb[0].pid = 0;  // 内核进程PID固定为0
+  pcb[0].status = RUNNING;  // 标记为运行状态
+  pcb[0].entry = 0;  // 内核进程入口地址暂设为0
   // Lab2-1, set status and pgdir
   // Lab2-4, init zombie_sem
   // Lab3-2, set cwd
@@ -22,7 +33,25 @@ void init_proc() {
 
 proc_t *proc_alloc() {
   // WEEK1: alloc a new proc, find a unused pcb from pcb[1..PROC_NUM-1], return NULL if no such one
-  TODO();
+  //TODO();
+  // 从pcb[1]开始查找空闲PCB（pcb[0]是内核进程）
+  for (int i = 1; i < PROC_NUM; i++) {
+    if (pcb[i].status == UNUSED) {
+      // 初始化进程控制块
+      pcb[i].pid = next_pid++;
+      pcb[i].status = UNINIT;  // 标记为未初始化状态
+      pcb[i].entry = 0;  // 初始化入口地址
+
+      // 确保PID不会溢出（简单处理）
+      if (next_pid < 0) {
+        next_pid = 1;
+      }
+
+      return &pcb[i];
+    }
+  }
+  // 没有空闲PCB时返回NULL
+  return NULL;
 }
 
 void proc_free(proc_t *proc) {

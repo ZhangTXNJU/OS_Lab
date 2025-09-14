@@ -12,22 +12,45 @@ typedef int (*syshandle_t)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 
 extern void *syscall_handle[NR_SYS];
 
+// void do_syscall(Context *ctx) {
+//   // TODO: WEEK2-interrupt call specific syscall handle and set ctx register
+//   int sysnum = 0;
+//   uint32_t arg1 = 0;
+//   uint32_t arg2 = 0;
+//   uint32_t arg3 = 0;
+//   uint32_t arg4 = 0;
+//   uint32_t arg5 = 0;
+//   int res;
+//   if (sysnum < 0 || sysnum >= NR_SYS) {
+//     res = -1;
+//   } else {
+//     res = ((syshandle_t)(syscall_handle[sysnum]))(arg1, arg2, arg3, arg4, arg5);
+//   }
+//   ctx->eax = res;
+// }
+
 void do_syscall(Context *ctx) {
-  // TODO: WEEK2-interrupt call specific syscall handle and set ctx register
-  int sysnum = 0;
-  uint32_t arg1 = 0;
-  uint32_t arg2 = 0;
-  uint32_t arg3 = 0;
-  uint32_t arg4 = 0;
-  uint32_t arg5 = 0;
+  // 从上下文获取系统调用号和参数
+  int sysnum = ctx->eax; // eax寄存器存系统调用号
+  uint32_t arg1 = ctx->ebx; // 第1个参数
+  uint32_t arg2 = ctx->ecx; // 第2个参数
+  uint32_t arg3 = ctx->edx; // 第3个参数
+  uint32_t arg4 = ctx->esi; // 第4个参数
+  uint32_t arg5 = ctx->edi; // 第5个参数
   int res;
+
+  // 检查系统调用号合法性
   if (sysnum < 0 || sysnum >= NR_SYS) {
     res = -1;
   } else {
+    // 调用对应的系统调用处理函数
     res = ((syshandle_t)(syscall_handle[sysnum]))(arg1, arg2, arg3, arg4, arg5);
   }
+
+  // 将返回值存入eax，用户程序会从eax获取结果
   ctx->eax = res;
 }
+
 
 int sys_write(int fd, const void *buf, size_t count) {
   // TODO: rewrite me at Lab3-1
