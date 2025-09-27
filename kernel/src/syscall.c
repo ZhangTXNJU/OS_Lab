@@ -62,21 +62,45 @@ int sys_read(int fd, void *buf, size_t count) {
   return serial_read(buf, count);
 }
 
+// int sys_brk(void *addr) {
+//   // TODO: WEEK3-virtual-memory
+//   // proc_t * proc = proc_curr();// uncomment me in WEEK3-virtual-memory
+//   size_t brk = 0; // rewrite me
+//   size_t new_brk = 0; // rewrite me
+//   if (brk == 0) {
+//     // proc_curr()->brk = new_brk; // uncomment me in WEEK3-virtual-memory
+//   } else if (new_brk > brk) {
+//     TODO();
+//   } else if (new_brk < brk) {
+//     // can just do nothing
+//     // recover memory, Lab 1 extend
+//   }
+//   return 0;
+// }
+
 int sys_brk(void *addr) {
-  // TODO: WEEK3-virtual-memory
-  // proc_t * proc = proc_curr();// uncomment me in WEEK3-virtual-memory
-  size_t brk = 0; // rewrite me
-  size_t new_brk = 0; // rewrite me
+  proc_t *proc = proc_curr();  // 获取当前进程
+  size_t brk = proc->brk;      // 当前brk值
+  size_t new_brk = PAGE_UP((size_t)addr);  // 新brk值（按页对齐）
+
   if (brk == 0) {
-    // proc_curr()->brk = new_brk; // uncomment me in WEEK3-virtual-memory
+    // 第一次调用：初始化brk
+    proc->brk = new_brk;
   } else if (new_brk > brk) {
-    TODO();
+    // 堆区扩大：映射新的内存页
+    // 权限为PTE_P（存在）| PTE_W（可写）| PTE_U（用户可访问）= 7
+    vm_map(vm_curr(), brk, new_brk - brk, PTE_P | PTE_W | PTE_U);
+    proc->brk = new_brk;
   } else if (new_brk < brk) {
-    // can just do nothing
-    // recover memory, Lab 1 extend
+    // 堆区缩小：取消映射多余的内存页
+    vm_unmap(vm_curr(), new_brk, brk - new_brk);
+    proc->brk = new_brk;
   }
-  return 0;
+  // 如果new_brk == brk，不做任何操作
+
+  return 0;  // 成功返回0
 }
+
 
 void sys_sleep(int ticks) {
   // TODO(); // WEEK2-interrupt
@@ -89,16 +113,56 @@ void sys_sleep(int ticks) {
   return;
 }
 
-int sys_exec(const char *path, char *const argv[]) {
-  // TODO(); // WEEK2-interrupt, WEEK3-virtual-memory
-  // DEFAULT
-  printf("sys_exec is not implemented yet.");
-  while(1);
-}
+// int sys_exec(const char *path, char *const argv[]) {
+//   // TODO(); // WEEK2-interrupt, WEEK3-virtual-memory
+//   // DEFAULT
+//   printf("sys_exec is not implemented yet.");
+//   while(1);
+// }
+//
+// int sys_getpid() {
+//   TODO(); // WEEK3-virtual-memory
+// }
 
 int sys_getpid() {
-  TODO(); // WEEK3-virtual-memory
+  return proc_curr()->pid;
 }
+
+int sys_exec(const char *path, char *const argv[]) {
+  proc_t *proc = proc_curr();
+
+  // 分配新页目录
+  PD *new_pgdir = vm_alloc();
+  if (!new_pgdir) return -1;
+
+  // 加载用户程序
+  Context new_ctx;  // 临时上下文实例
+  if (load_user(new_pgdir, &new_ctx, path, argv) != 0) {
+    vm_teardown(new_pgdir);
+    return -1;
+  }
+
+  // 保存旧页目录并切换
+  PD *old_pgdir = proc->pgdir;
+  proc->pgdir = new_pgdir;
+
+  // 修正：将新上下文内容复制到proc->ctx指向的内存
+  *proc->ctx = new_ctx;  // 这里使用解引用操作
+
+  // 更新TSS和页目录
+  set_tss(KSEL(SEG_KDATA), (uint32_t)STACK_TOP(proc->kstack));
+  set_cr3(new_pgdir);
+
+  // 释放旧页目录资源
+  vm_teardown(old_pgdir);
+
+  // 切换到新程序（使用proc->ctx指针）
+  irq_iret(proc->ctx);
+  return 0;
+}
+
+
+
 
 int sys_gettid() {
   TODO(); // Lab2-1

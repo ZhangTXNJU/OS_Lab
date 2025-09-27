@@ -130,6 +130,10 @@ void irq_handle(Context *ctx) {
       do_syscall(ctx); // 调用系统调用处理函数
       break;
       // 其他中断处理（如时钟、外设等，暂不实现）
+    case EX_PF:  // 页错误中断号为14
+      vm_pgfault(get_cr2(), ctx->errcode);
+      break;
+
     default: {
       assert(ctx->irq >= T_IRQ0 && ctx->irq < T_IRQ0 + NR_INTR);
     }

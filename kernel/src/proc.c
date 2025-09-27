@@ -64,12 +64,21 @@ proc_t *proc_curr() {
   return curr;
 }
 
+// void proc_run(proc_t *proc) {
+//   // WEEK1: start os
+//   proc->status = RUNNING;
+//   curr = proc;
+//   ((void(*)())curr->entry)();
+// }
+
 void proc_run(proc_t *proc) {
-  // WEEK1: start os
   proc->status = RUNNING;
   curr = proc;
-  ((void(*)())curr->entry)();
+  set_cr3(proc->pgdir);  // 切换页目录
+  set_tss(KSEL(SEG_KDATA), (uint32_t)STACK_TOP(proc->kstack));
+  irq_iret(proc->ctx);
 }
+
 
 void proc_addready(proc_t *proc) {
   // WEEK4-process-api: mark proc READY
