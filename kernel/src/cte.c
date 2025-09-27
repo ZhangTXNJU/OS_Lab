@@ -103,20 +103,40 @@ void init_cte() {
   init_intr();
 }
 
+// void irq_handle(Context *ctx) {
+//   if (ctx->irq <= 16) {
+//     // just ignore me now, usage is in Lab1-6
+//     exception_debug_handler(ctx);
+//   }
+//   switch (ctx->irq) {
+//   // TODO: WEEK2 handle syscall
+//   // TODO: WEEK2 handle serial and timer
+//   // TODO: WEEK3-virtual-memory: page fault
+//   // TODO: WEEK4-process-api: schedule
+//   default: {
+//     // printf("Get error irq %d\n", ctx->irq);
+//     assert(ctx->irq >= T_IRQ0 && ctx->irq < T_IRQ0 + NR_INTR);
+//   }
+//   }
+//   irq_iret(ctx);
+// }
+
 void irq_handle(Context *ctx) {
   if (ctx->irq <= 16) {
-    // just ignore me now, usage is in Lab1-6
     exception_debug_handler(ctx);
   }
   switch (ctx->irq) {
-  // TODO: WEEK2 handle syscall
-  // TODO: WEEK2 handle serial and timer
-  // TODO: WEEK3-virtual-memory: page fault
-  // TODO: WEEK4-process-api: schedule
-  default: {
-    // printf("Get error irq %d\n", ctx->irq);
-    assert(ctx->irq >= T_IRQ0 && ctx->irq < T_IRQ0 + NR_INTR);
+    case 128: // EX_SYSCALL的中断号为128
+      do_syscall(ctx); // 调用系统调用处理函数
+      break;
+      // 其他中断处理（如时钟、外设等，暂不实现）
+    case EX_PF:  // 页错误中断号为14
+      vm_pgfault(get_cr2(), ctx->errcode);
+      break;
+
+    default: {
+      assert(ctx->irq >= T_IRQ0 && ctx->irq < T_IRQ0 + NR_INTR);
+    }
   }
-  }
-  irq_iret(ctx);
+  irq_iret(ctx); // 中断返回
 }
